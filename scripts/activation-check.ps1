@@ -1,11 +1,16 @@
 
 $OS = Get-CimInstance Win32_OperatingSystem
 $Service = Get-CimInstance SoftwareLicensingService
+
 $Licenses = Get-CimInstance SoftwareLicensingProduct |
     Where-Object {
         $_.ApplicationID -eq "55c92734-d682-4d71-983e-d6ec3f16059f" -and
         $_.PartialProductKey
     }
+
+$CurrentKey = (Get-ItemProperty -Path `
+    "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SoftwareProtectionPlatform" `
+    -ErrorAction SilentlyContinue).BackupProductKeyDefault
 
 $Status = @{
     0 = "Unlicensed"
@@ -23,6 +28,24 @@ Write-Host "Computer Name : $env:COMPUTERNAME"
 Write-Host "Windows       : $($OS.Caption)"
 Write-Host "Version       : $($OS.Version)"
 Write-Host "Build Number  : $($OS.BuildNumber)"
+
+Write-Host "`n===== CURRENT ACTIVATION KEY =====" -ForegroundColor Cyan
+
+if ($CurrentKey) {
+    Write-Host "Stored Product Key : $CurrentKey"
+
+    $KeyMatch = $Licenses | Where-Object {
+        $_.PartialProductKey -eq ($CurrentKey -split '-')[-1]
+    }
+
+    if ($KeyMatch) {
+        Write-Host "Key Verification   : Partial key matches" -ForegroundColor Green
+    } else {
+        Write-Host "Key Verification   : Does not match installed partial key" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "Stored Product Key : Not Found"
+}
 
 Write-Host "`n===== LICENSE DETAILS =====" -ForegroundColor Cyan
 
